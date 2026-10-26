@@ -30,6 +30,7 @@ public sealed class AudioApiTests
             builder.Configuration["DIVOOM_AUDIO_ALLOWED_HOSTS"] = allowedHosts;
             builder.WebHost.UseTestServer();
             builder.Logging.ClearProviders();
+            builder.Services.AddSingleton<IDittoProClient>(_ => new FakeClient());
             builder.Services.AddSingleton<IDivoomAudioPlayer>(_ => new DivoomAudioPlayer(backend, recovery: new() { Enabled = false }, startupTimeout: TimeSpan.FromSeconds(20), reportRecovery: null));
         });
         await app.StartAsync();
@@ -175,6 +176,7 @@ public sealed class AudioApiTests
             builder.Configuration["DIVOOM_AUDIO_AUTO_RECONNECT"] = "false";
             builder.WebHost.UseTestServer();
             builder.Logging.ClearProviders();
+            builder.Services.AddSingleton<IDittoProClient>(_ => new FakeClient());
         });
         await disabled.StartAsync();
         using var client = disabled.GetTestClient();
@@ -195,6 +197,7 @@ public sealed class AudioApiTests
         {
             builder.WebHost.UseTestServer();
             builder.Logging.ClearProviders();
+            builder.Services.AddSingleton<IDittoProClient>(_ => new FakeClient());
             builder.Services.AddSingleton<IDivoomAudioPlayer>(_ => new DivoomAudioPlayer(backend, startupTimeout: TimeSpan.FromSeconds(20), recovery: new AudioRecoveryOptions(), reportRecovery: null));
         });
         await recovering.StartAsync();

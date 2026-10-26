@@ -45,6 +45,8 @@ public static class ApiHost
         builder.Services.AddSingleton<IDivoomAudioPlayer>(services => AudioPlayerFactory.Create(builder.Configuration,
             services.GetRequiredService<ILogger<DivoomAudioPlayer>>()));
         builder.Services.AddHostedService<AudioPlaybackLifetime>();
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddHostedService<DeviceTimeSyncService>();
         builder.Services.AddSingleton<IDittoProClient>(services =>
         {
             var directory = builder.Configuration["DIVOOM_STATE_DIRECTORY"] ?? (OperatingSystem.IsWindows()

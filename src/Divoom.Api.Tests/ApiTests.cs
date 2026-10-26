@@ -97,7 +97,7 @@ public sealed class ApiTests
                 Assert.That(schema.GetProperty("format").GetString(), Is.EqualTo("binary"));
             }
         }
-        Assert.That(creations, Is.Zero, "Documentation must not resolve a Bluetooth client.");
+        Assert.That(creations, Is.EqualTo(1), "Documentation must reuse the host's device client.");
         await Status(await http.GetAsync("/api/health"), HttpStatusCode.Unauthorized, forbidden: null);
         http.DefaultRequestHeaders.Add("X-Api-Key", key);
         await Status(await http.GetAsync("/api/health"), HttpStatusCode.OK, forbidden: null);
@@ -131,7 +131,7 @@ public sealed class ApiTests
             await Status(await http.SendAsync(duplicate), HttpStatusCode.Unauthorized, forbidden: null);
         }
         await Status(await http.GetAsync($"/api/health?api_key={key}"), HttpStatusCode.Unauthorized, forbidden: null);
-        Assert.That(creations, Is.Zero, "Unauthorized calls resolved the device client.");
+        Assert.That(creations, Is.EqualTo(1), "Unauthorized calls must not create another device client.");
     }
 
     [Test]
@@ -139,7 +139,7 @@ public sealed class ApiTests
     {
         http.DefaultRequestHeaders.Add("X-Api-Key", key);
         await Status(await http.GetAsync("/api/health"), HttpStatusCode.OK, forbidden: null);
-        Assert.That(creations, Is.Zero, "Health opened a device client.");
+        Assert.That(creations, Is.EqualTo(1), "Health must not create another device client.");
         await Status(await http.GetAsync("/unknown"), HttpStatusCode.NotFound, forbidden: null);
     }
 

@@ -46,6 +46,15 @@ serializes device operations and reuses its session. Stopping the API disposes
 the client and transport. HTTP routing stays in `Divoom.Api`, while protocol
 and connection logic live in the client and transports.
 
+While the application is running, it automatically synchronizes the device time
+with the host every hour, using the configured `TZ` (default `Europe/Amsterdam`).
+The first scheduled sync is one hour after startup; connection initialization
+also sets the time. No HTTP request or external scheduler is needed. Sync uses
+the shared client without selecting the clock display. Failed syncs are logged
+and retried at the next hourly interval; each attempt has a 180-second deadline
+and is cancelled on application shutdown. Keep the host clock accurate, for
+example through NTP. Device acknowledgement confirms receipt, not clock readback.
+
 The portable API target `net10.0` uses Linux BlueZ. On Windows, use the
 `net10.0-windows10.0.19041.0` target to select `WindowsBleTransport`.
 The client and Linux transport also target `net10.0` and support Linux ARM64.
