@@ -1,0 +1,66 @@
+name: SonarCloud
+
+on:
+  schedule:
+    - cron: '0 0 * * 5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SONAR_URL: https://sonarcloud.io
+  SONAR_ORGANIZATION_NAME: lAnubisl
+  SONAR_PROJECT_KEY: divoom-ditto-pro-client
+
+jobs:
+  sonarcloud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install SonarScanner
+        run: dotnet tool install --global dotnet-sonarscanner
+
+      - name: Install coverage tool
+        run: dotnet tool install --global dotnet-coverage
+
+      - name: Begin SonarCloud analysis
+        run: >
+          dotnet sonarscanner begin
+          /k:"${{ env.SONAR_PROJECT_KEY }}"
+          /o:"${{ env.SONAR_ORGANIZATION_NAME }}"
+          /d:sonar.token="$SONAR_TOKEN"
+          /d:sonar.host.url="${{ env.SONAR_URL }}"
+          /d:sonar.cs.vscoveragexml.reportsPaths="coverage-*.xml"
+          /d:sonar.exclusions="src/Divoom.Transport.Windows/**"
+
+      - name: Build Linux API
+        run: dotnet build src/Divoom.Api/Divoom.Api.csproj --configuration Release --framework net10.0 --no-incremental
+
+      - name: Build client tests
+        run: dotnet build src/Divoom.Client.Tests/Divoom.Client.Tests.csproj --configuration Release --no-incremental
+
+      - name: Build API tests
+        run: dotnet build src/Divoom.Api.Tests/Divoom.Api.Tests.csproj --configuration Release --no-incremental
+
+      - name: Test client with coverage
+        run: dotnet-coverage collect "dotnet test src/Divoom.Client.Tests/Divoom.Client.Tests.csproj --configuration Release --no-build --no-restore" -f xml -o coverage-client.xml
+
+      - name: Test API with coverage
+        run: dotnet-coverage collect "dotnet test src/Divoom.Api.Tests/Divoom.Api.Tests.csproj --configuration Release --no-build --no-restore" -f xml -o coverage-api.xml
+
+      - name: End SonarCloud analysis
+        run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
