@@ -104,7 +104,12 @@ public sealed class DivoomAudioPlayer : IDivoomAudioPlayer
     {
         await commands.WaitAsync();
         AudioPlaybackIntent? previous;
-        try { if (disposed) return; disposed = true; previous = Clear(); }
+        try
+        {
+            if (disposed) return;
+            disposed = true;
+            previous = Clear();
+        }
         finally { commands.Release(); }
         if (previous is not null) await FinishAsync(previous);
     }
