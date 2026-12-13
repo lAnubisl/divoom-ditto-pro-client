@@ -7,17 +7,19 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NUnit.Framework;
 
+namespace Divoom.Api.Tests;
+
 public sealed class DeviceTimeSyncTests
 {
     private WebApplication app = null!;
-    private FakeClient device = null!;
-    private ManualTimer timer = null!;
+    private global::FakeClient device = null!;
+    private global::ManualTimer timer = null!;
 
     [SetUp]
     public async Task SetUp()
     {
-        device = new FakeClient();
-        var time = new ManualTimeProvider();
+        device = new global::FakeClient();
+        var time = new global::ManualTimeProvider();
         app = ApiHost.Build(["--DIVOOM_API_KEY", "test-key", "--DIVOOM_ADDRESS", "B1:21:81:4B:E6:42"], builder =>
         {
             builder.WebHost.UseTestServer();

@@ -1,6 +1,8 @@
 using Divoom;
 using NUnit.Framework;
 
+namespace Divoom.Api.Tests;
+
 public sealed class AudioRecoveryTests
 {
     private static readonly Uri Source = new("https://radio.example/live");
@@ -9,7 +11,7 @@ public sealed class AudioRecoveryTests
     [Test]
     public async Task OutputLossRetriesPreservesSourceAndLatestVolumeAndIgnoresOldCallbacks()
     {
-        var backend = new FakeAudioBackend();
+        var backend = new global::FakeAudioBackend();
         await using var player = new DivoomAudioPlayer(backend, recovery: Options, startupTimeout: TimeSpan.FromSeconds(20), reportRecovery: null);
         await player.StartAsync(Source, 0.4, cancellationToken: CancellationToken.None);
         var old = backend.Sessions[0];
@@ -34,7 +36,7 @@ public sealed class AudioRecoveryTests
     [Test]
     public async Task InitiallyMissingOutputIsAcceptedAndRequestCancellationDoesNotStopRecovery()
     {
-        var backend = new FakeAudioBackend { Error = new AudioUnavailableException("missing") };
+        var backend = new global::FakeAudioBackend { Error = new AudioUnavailableException("missing") };
         await using var player = new DivoomAudioPlayer(backend, recovery: Options, startupTimeout: TimeSpan.FromSeconds(20), reportRecovery: null);
         using var request = new CancellationTokenSource();
         await player.StartAsync(Source, cancellationToken: request.Token, volume: 0.25);
@@ -50,7 +52,7 @@ public sealed class AudioRecoveryTests
     [Test]
     public async Task StopCancelsRecoveryWhileBackendIsConnecting()
     {
-        var backend = new FakeAudioBackend();
+        var backend = new global::FakeAudioBackend();
         await using var player = new DivoomAudioPlayer(backend, recovery: Options, startupTimeout: TimeSpan.FromSeconds(20), reportRecovery: null);
         await player.StartAsync(Source, volume: 0.25, cancellationToken: CancellationToken.None);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -72,7 +74,7 @@ public sealed class AudioRecoveryTests
     [Test]
     public async Task ReplacementDisposesLateRecoverySessionWithoutPlayingOldStation()
     {
-        var backend = new FakeAudioBackend();
+        var backend = new global::FakeAudioBackend();
         await using var player = new DivoomAudioPlayer(backend, recovery: Options, startupTimeout: TimeSpan.FromSeconds(20), reportRecovery: null);
         await player.StartAsync(Source, volume: 0.25, cancellationToken: CancellationToken.None);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -85,7 +87,7 @@ public sealed class AudioRecoveryTests
         backend.Sessions[0].Emit("failed");
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(3));
         var replacement = player.StartAsync(new Uri("https://radio.example/new"), 0.8, cancellationToken: CancellationToken.None);
-        var late = new FakeAudioSession( autoPlay: true);
+        var late = new global::FakeAudioSession( autoPlay: true);
         release.TrySetResult(late);
         await replacement.WaitAsync(TimeSpan.FromSeconds(3));
         Assert.That(late.Disposals, Is.EqualTo(1));
@@ -97,7 +99,7 @@ public sealed class AudioRecoveryTests
     [Test]
     public async Task StartupTimeoutAndNaturalEndBothRecover()
     {
-        var backend = new FakeAudioBackend { AutoPlay = false };
+        var backend = new global::FakeAudioBackend { AutoPlay = false };
         await using var player = new DivoomAudioPlayer(backend, TimeSpan.FromMilliseconds(40), Options, reportRecovery: null);
         await player.StartAsync(Source, volume: 0.25, cancellationToken: CancellationToken.None);
         await backend.Sessions[0].Disposed.Task.WaitAsync(TimeSpan.FromSeconds(3));
@@ -112,7 +114,7 @@ public sealed class AudioRecoveryTests
     [Test]
     public async Task DisposalCancelsRetries()
     {
-        var backend = new FakeAudioBackend { Error = new AudioUnavailableException("missing") };
+        var backend = new global::FakeAudioBackend { Error = new AudioUnavailableException("missing") };
         var player = new DivoomAudioPlayer(backend, recovery: Options, startupTimeout: TimeSpan.FromSeconds(20), reportRecovery: null);
         await player.StartAsync(Source, volume: 0.25, cancellationToken: CancellationToken.None);
         await WaitUntilAsync(() => player.Status.RetryAttempts > 0);
