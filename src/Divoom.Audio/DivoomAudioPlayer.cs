@@ -51,7 +51,10 @@ public sealed class DivoomAudioPlayer : IDivoomAudioPlayer
             IAudioPlaybackSession? session = null;
             // A failed replacement preserves an existing healthy stream.
             try { session = await backend.OpenAsync(source, volume, cancellationToken); }
-            catch (AudioUnavailableException) when (recover && current is null && !cancellationToken.IsCancellationRequested) { }
+            catch (AudioUnavailableException) when (recover && current is null && !cancellationToken.IsCancellationRequested)
+            {
+                // Recovery is managed by the monitor; leave the session null so it reports reconnecting.
+            }
             if (cancellationToken.IsCancellationRequested) { session?.Dispose(); cancellationToken.ThrowIfCancellationRequested(); }
             previous = intent;
             previous?.Cancellation.Cancel();
