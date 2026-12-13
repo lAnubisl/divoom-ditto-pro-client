@@ -77,7 +77,7 @@ and a real Kestrel listener. Automated tests do not require Bluetooth hardware.
 
 ### Fix SonarQube issues with Copilot
 
-Configure the GitHub Actions secrets `SONAR_TOKEN` and `COPILOT_CLI_TOKEN`.
+Configure the GitHub Actions secret `SONAR_TOKEN`. Copilot uses the built-in `GITHUB_TOKEN` with `copilot-requests: write`.
 In Actions, select **Fix SonarQube issues with Copilot** and run it manually
 from `main`. The `max_issues` input defaults to 10. The workflow gives Copilot
 access to all tools and grants write access to contents and pull requests.
