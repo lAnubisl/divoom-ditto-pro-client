@@ -1,0 +1,46 @@
+name: Fix SonarQube issues with Copilot
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_issues:
+        description: Maximum issues to fix
+        default: "10"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Fix SonarQube issues
+        uses: lAnubisl/SonarQubeIssuesAIResolutionAction@d8e93ced362477879d7666cfaedf5f0284b2e6fb # v2.0.0
+        with:
+          sonar_host_url: https://sonarcloud.io
+          sonar_project_key: divoom-ditto-pro-client
+          sonar_organization: lanubisl
+          sonar_branch: main
+          max_issues: ${{ inputs.max_issues }}
+          copilot_allow_all_tools: true
+          copilot_extra_instructions: |
+            Run these commands on Linux after the fixes and resolve any failures:
+            `dotnet build src/Divoom.Api/Divoom.Api.csproj -c Release -f net10.0`
+            `dotnet test src/Divoom.Client.Tests/Divoom.Client.Tests.csproj -c Release`
+            `dotnet test src/Divoom.Api.Tests/Divoom.Api.Tests.csproj -c Release`
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_CLI_TOKEN }}
+          GH_TOKEN: ${{ github.token }}

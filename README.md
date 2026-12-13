@@ -75,6 +75,13 @@ an actual local D-Bus server over loopback TCP. API tests use a fake device
 client and cover authentication, uploads, limits, errors, singleton disposal
 and a real Kestrel listener. Automated tests do not require Bluetooth hardware.
 
+### Fix SonarQube issues with Copilot
+
+Configure the GitHub Actions secrets `SONAR_TOKEN` and `COPILOT_CLI_TOKEN`.
+In Actions, select **Fix SonarQube issues with Copilot** and run it manually
+from `main`. The `max_issues` input defaults to 10. The workflow gives Copilot
+access to all tools and grants write access to contents and pull requests.
+
 ## Linux host setup
 
 Use a 64-bit Raspberry Pi OS with Bluetooth enabled and BlueZ running on the
