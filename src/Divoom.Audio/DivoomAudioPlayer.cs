@@ -54,7 +54,7 @@ public sealed class DivoomAudioPlayer : IDivoomAudioPlayer
             catch (AudioUnavailableException) when (recover && current is null && !cancellationToken.IsCancellationRequested) { }
             if (cancellationToken.IsCancellationRequested) { session?.Dispose(); cancellationToken.ThrowIfCancellationRequested(); }
             previous = intent;
-            previous?.Cancellation.Cancel();
+            if (previous is not null) await previous.Cancellation.CancelAsync();
             var oldRun = current;
             var next = new AudioPlaybackIntent(source);
             lock (stateLock)
