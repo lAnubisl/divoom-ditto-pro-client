@@ -10,9 +10,15 @@ internal static class AudioPlayerFactory
         if (string.IsNullOrWhiteSpace(device)) return new UnavailableAudioPlayer("audio_not_configured");
         var enabled = configuration["DIVOOM_AUDIO_AUTO_RECONNECT"];
         var recovery = new AudioRecoveryOptions { Enabled = enabled is null || bool.Parse(enabled) };
-        Action<AudioPlaybackStatus> report = status => logger?.LogInformation(
-            "AUDIO_RECOVERY: state={State}; attempts={Attempts}; error={Error}; lastError={LastError}",
-            status.State, status.RetryAttempts, status.Error, status.LastError);
+        Action<AudioPlaybackStatus> report = status =>
+        {
+            if (logger?.IsEnabled(LogLevel.Information) == true)
+            {
+                logger.LogInformation(
+                    "AUDIO_RECOVERY: state={State}; attempts={Attempts}; error={Error}; lastError={LastError}",
+                    status.State, status.RetryAttempts, status.Error, status.LastError);
+            }
+        };
 #if WINDOWS
         if (OperatingSystem.IsWindows()) return new DivoomAudioPlayer(new WindowsAudioPlaybackBackend(device), recovery: recovery, reportRecovery: report, startupTimeout: TimeSpan.FromSeconds(20));
 #endif

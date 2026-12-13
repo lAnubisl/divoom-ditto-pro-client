@@ -3,6 +3,9 @@ namespace Divoom;
 /// <summary>Owns playback and recovery beyond individual HTTP requests.</summary>
 public sealed class DivoomAudioPlayer : IDivoomAudioPlayer
 {
+    private const string OutputUnavailable = "output_unavailable";
+    private const string Failed = "failed";
+
     private readonly IAudioPlaybackBackend backend;
     private readonly SemaphoreSlim commands = new(1, 1);
     private readonly object stateLock = new();
@@ -51,17 +54,20 @@ public sealed class DivoomAudioPlayer : IDivoomAudioPlayer
             IAudioPlaybackSession? session = null;
             // A failed replacement preserves an existing healthy stream.
             try { session = await backend.OpenAsync(source, volume, cancellationToken); }
-            catch (AudioUnavailableException) when (recover && current is null && !cancellationToken.IsCancellationRequested) { }
+            catch (AudioUnavailableException) when (recover && current is null && !cancellationToken.IsCancellationRequested)
+            {
+                // Recovery is managed by the monitor; leave the session null so it reports reconnecting.
+            }
             if (cancellationToken.IsCancellationRequested) { session?.Dispose(); cancellationToken.ThrowIfCancellationRequested(); }
             previous = intent;
-            previous?.Cancellation.Cancel();
+            if (previous is not null) await previous.Cancellation.CancelAsync();
             var oldRun = current;
             var next = new AudioPlaybackIntent(source);
             lock (stateLock)
             {
                 intent = next;
                 current = null;
-                status = session is null ? new("reconnecting", volume, "output_unavailable", LastError: "output_unavailable", RetryAttempts: 0) : new("starting", volume, Error: null, RetryAttempts: 0, LastError: null);
+                status = session is null ? new("reconnecting", volume, OutputUnavailable, LastError: OutputUnavailable, RetryAttempts: 0) : new("starting", volume, Error: null, RetryAttempts: 0, LastError: null);
             }
             Release(oldRun);
             var run = session is null ? null : Install(session, next);
@@ -101,7 +107,12 @@ public sealed class DivoomAudioPlayer : IDivoomAudioPlayer
     {
         await commands.WaitAsync();
         AudioPlaybackIntent? previous;
-        try { if (disposed) return; disposed = true; previous = Clear(); }
+        try
+        {
+            if (disposed) return;
+            disposed = true;
+            previous = Clear();
+        }
         finally { commands.Release(); }
         if (previous is not null) await FinishAsync(previous);
     }
@@ -124,7 +135,7 @@ public sealed class DivoomAudioPlayer : IDivoomAudioPlayer
         session.StateChanged += run.Handler;
         lock (stateLock) { current = run; status = status with { State = "starting", Error = null }; }
         try { session.Play(); OnStateChanged(run, session.State); }
-        catch { OnStateChanged(run, "failed"); }
+        catch { OnStateChanged(run, Failed); }
         return run;
     }
 
@@ -133,9 +144,9 @@ public sealed class DivoomAudioPlayer : IDivoomAudioPlayer
         lock (stateLock)
         {
             if (current != run || run.Ended.Task.IsCompleted) return;
-            status = status with { State = state, Error = state == "failed" ? "stream_failed" : null };
+            status = status with { State = state, Error = state == Failed ? "stream_failed" : null };
             if (state == "playing") run.Ready.TrySetResult();
-            if (state is "failed" or "stopped") { run.Ready.TrySetResult(); run.Ended.TrySetResult(); }
+            if (state is Failed or "stopped") { run.Ready.TrySetResult(); run.Ended.TrySetResult(); }
         }
     }
 
@@ -219,7 +230,7 @@ public sealed class DivoomAudioPlayer : IDivoomAudioPlayer
             }
             status = status with
             {
-                State = failure == "startup_timeout" ? "failed" : status.State,
+                State = failure == "startup_timeout" ? Failed : status.State,
                 Error = failure == "startup_timeout" ? failure : status.Error,
                 LastError = null
             };
@@ -276,7 +287,7 @@ public sealed class DivoomAudioPlayer : IDivoomAudioPlayer
             lock (stateLock)
             {
                 if (intent == owner)
-                    status = status with { State = "reconnecting", Error = "output_unavailable", LastError = "output_unavailable" };
+                    status = status with { State = "reconnecting", Error = OutputUnavailable, LastError = OutputUnavailable };
             }
             ReportRecovery();
             return (true, null);

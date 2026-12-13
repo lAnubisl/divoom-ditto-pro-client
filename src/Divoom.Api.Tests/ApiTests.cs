@@ -17,6 +17,11 @@ public sealed class ApiTests
 {
     private const string key = "integration-test-key";
     private static readonly string[] settings = ["--environment", "Production", "--DIVOOM_API_KEY", key, "--DIVOOM_ADDRESS", "B1:21:81:4B:E6:42"];
+    private static readonly string[] SwaggerPaths =
+    [
+        "/api/health", "/api/images", "/api/animations", "/api/time",
+        "/api/time/current", "/api/display/clock", "/api/audio/playback"
+    ];
     private FakeClient device = null!;
     private WebApplication app = null!;
     private HttpClient http = null!;
@@ -73,11 +78,7 @@ public sealed class ApiTests
         Assert.That(scheme.GetProperty("name").GetString(), Is.EqualTo("X-Api-Key"));
         Assert.That(root.GetProperty("security")[0].GetProperty("ApiKey").GetArrayLength(), Is.Zero);
         var paths = root.GetProperty("paths");
-        Assert.That(paths.EnumerateObject().Select(path => path.Name), Is.EquivalentTo(new[]
-        {
-            "/api/health", "/api/images", "/api/animations", "/api/time",
-            "/api/time/current", "/api/display/clock", "/api/audio/playback"
-        }));
+        Assert.That(paths.EnumerateObject().Select(path => path.Name), Is.EquivalentTo(SwaggerPaths));
         foreach (var method in new[] { "get", "put", "patch", "delete" })
             Assert.That(paths.GetProperty("/api/audio/playback").TryGetProperty(method, out _), Is.True);
         var clockBody = paths.GetProperty("/api/display/clock").GetProperty("post").GetProperty("requestBody");

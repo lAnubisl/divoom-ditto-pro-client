@@ -1,6 +1,8 @@
 using Divoom;
 using NUnit.Framework;
 
+namespace Divoom.Api.Tests;
+
 public sealed class AudioRecoveryTests
 {
     private static readonly Uri Source = new("https://radio.example/live");
