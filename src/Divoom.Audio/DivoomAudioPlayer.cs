@@ -147,74 +147,144 @@ public sealed class DivoomAudioPlayer : IDivoomAudioPlayer
         {
             while (true)
             {
-                var failure = "output_unavailable";
                 if (run is not null)
                 {
-                    try
-                    {
-                        await run.Ready.Task.WaitAsync(timeout, token);
-                        if (run.Session.State == "playing") { consecutive = 0; if (Status.RetryAttempts > 0) ReportRecovery(); }
-                        await run.Ended.Task.WaitAsync(token);
-                        failure = "stream_failed";
-                    }
-                    catch (TimeoutException) { failure = "startup_timeout"; }
-                    await commands.WaitAsync(token);
-                    try
-                    {
-                        if (intent != owner) return;
-                        lock (stateLock)
-                        {
-                            current = null;
-                            status = status with { State = recover ? "reconnecting" : (failure == "startup_timeout" ? "failed" : status.State),
-                                Error = recover ? failure : (failure == "startup_timeout" ? failure : status.Error), LastError = recover ? failure : null };
-                        }
-                        Release(run);
-                        run = null;
-                        if (recover) ReportRecovery();
-                        if (!recover) { lock (stateLock) intent = null; owner.Cancellation.Dispose(); return; }
-                    }
-                    finally { commands.Release(); }
+                    var observed = await ObserveRunAsync(run, token);
+                    if (observed.Recovered) consecutive = 0;
+                    var failure = observed.Failure;
+                    if (!await HandleRunEndAsync(owner, run, failure)) return;
+                    run = null;
                 }
 
                 await Task.Delay(delays[Math.Min(consecutive, delays.Length - 1)], token);
                 consecutive = Math.Min(consecutive + 1, delays.Length - 1);
-                double volume;
-                lock (stateLock)
-                {
-                    if (intent != owner) return;
-                    volume = status.Volume;
-                    status = status with { RetryAttempts = status.RetryAttempts == int.MaxValue ? int.MaxValue : status.RetryAttempts + 1 };
-                }
+                var volume = IncrementRetryAndGetVolume(owner);
+                if (volume is null) return;
                 ReportRecovery();
-                IAudioPlaybackSession? prepared = null;
-                try
-                {
-                    using var attempt = CancellationTokenSource.CreateLinkedTokenSource(token);
-                    attempt.CancelAfter(timeout);
-                    await backend.PrepareRecoveryAsync(attempt.Token);
-                    prepared = await backend.OpenAsync(owner.Source, volume, attempt.Token);
-                    await commands.WaitAsync(token);
-                    try
-                    {
-                        if (intent != owner) return;
-                        // PATCH may have changed volume during asynchronous preparation.
-                        prepared.Volume = Status.Volume;
-                        run = Install(prepared, owner);
-                        prepared = null;
-                    }
-                    finally { commands.Release(); }
-                }
-                catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-                catch (Exception)
-                {
-                    lock (stateLock)
-                        if (intent == owner) status = status with { State = "reconnecting", Error = "output_unavailable", LastError = "output_unavailable" };
-                    ReportRecovery();
-                }
-                finally { prepared?.Dispose(); }
+                var prepared = await PrepareRecoveryAsync(owner, token, volume.Value);
+                if (!prepared.Continue) return;
+                run = prepared.Run;
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    private async Task<(string Failure, bool Recovered)> ObserveRunAsync(AudioPlaybackRun run, CancellationToken token)
+    {
+        try
+        {
+            await run.Ready.Task.WaitAsync(timeout, token);
+            var recovered = run.Session.State == "playing";
+            if (recovered && Status.RetryAttempts > 0) ReportRecovery();
+            await run.Ended.Task.WaitAsync(token);
+            return ("stream_failed", recovered);
+        }
+        catch (TimeoutException)
+        {
+            return ("startup_timeout", false);
+        }
+    }
+
+    private async Task<bool> HandleRunEndAsync(AudioPlaybackIntent owner, AudioPlaybackRun run, string failure)
+    {
+        await commands.WaitAsync(owner.Cancellation.Token);
+        try
+        {
+            if (intent != owner) return false;
+            MarkRunEnded(failure);
+            Release(run);
+            if (recover)
+            {
+                ReportRecovery();
+                return true;
+            }
+            owner.Cancellation.Dispose();
+            return false;
+        }
+        finally
+        {
+            commands.Release();
+        }
+    }
+
+    private void MarkRunEnded(string failure)
+    {
+        lock (stateLock)
+        {
+            current = null;
+            if (recover)
+            {
+                status = status with { State = "reconnecting", Error = failure, LastError = failure };
+                return;
+            }
+            status = status with
+            {
+                State = failure == "startup_timeout" ? "failed" : status.State,
+                Error = failure == "startup_timeout" ? failure : status.Error,
+                LastError = null
+            };
+            intent = null;
+        }
+    }
+
+    private double? IncrementRetryAndGetVolume(AudioPlaybackIntent owner)
+    {
+        lock (stateLock)
+        {
+            if (intent != owner) return null;
+            var volume = status.Volume;
+            status = status with
+            {
+                RetryAttempts = status.RetryAttempts == int.MaxValue
+                    ? int.MaxValue
+                    : status.RetryAttempts + 1
+            };
+            return volume;
+        }
+    }
+
+    private async Task<(bool Continue, AudioPlaybackRun? Run)> PrepareRecoveryAsync(
+        AudioPlaybackIntent owner, CancellationToken token, double volume)
+    {
+        IAudioPlaybackSession? prepared = null;
+        try
+        {
+            using var attempt = CancellationTokenSource.CreateLinkedTokenSource(token);
+            attempt.CancelAfter(timeout);
+            await backend.PrepareRecoveryAsync(attempt.Token);
+            prepared = await backend.OpenAsync(owner.Source, volume, attempt.Token);
+            await commands.WaitAsync(token);
+            try
+            {
+                if (intent != owner) return (false, null);
+                prepared.Volume = Status.Volume;
+                var run = Install(prepared, owner);
+                prepared = null;
+                return (true, run);
+            }
+            finally
+            {
+                commands.Release();
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            lock (stateLock)
+            {
+                if (intent == owner)
+                    status = status with { State = "reconnecting", Error = "output_unavailable", LastError = "output_unavailable" };
+            }
+            ReportRecovery();
+            return (true, null);
+        }
+        finally
+        {
+            prepared?.Dispose();
+        }
     }
 
     private static void Release(AudioPlaybackRun? run)
