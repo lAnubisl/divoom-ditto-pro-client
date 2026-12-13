@@ -7,6 +7,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NUnit.Framework;
 
+namespace Divoom.Api.Tests;
+
 public sealed class DeviceTimeSyncTests
 {
     private WebApplication app = null!;
