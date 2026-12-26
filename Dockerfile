@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY src/Divoom.Audio/ src/Divoom.Audio/
 COPY src/Divoom.Client/ src/Divoom.Client/
@@ -6,7 +6,7 @@ COPY src/Divoom.Transport.Linux/ src/Divoom.Transport.Linux/
 COPY src/Divoom.Api/ src/Divoom.Api/
 RUN dotnet publish src/Divoom.Api/Divoom.Api.csproj -c Release -f net10.0 -o /out --self-contained false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 RUN apt-get update && apt-get install -y --no-install-recommends mpv ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
