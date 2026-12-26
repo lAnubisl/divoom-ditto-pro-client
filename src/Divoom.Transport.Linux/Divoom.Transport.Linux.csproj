@@ -8,6 +8,6 @@
     <InternalsVisibleTo Include="Divoom.Api.Tests" />
     <ProjectReference Include="../Divoom.Audio/Divoom.Audio.csproj" />
     <ProjectReference Include="../Divoom.Client/Divoom.Client.csproj" />
-    <PackageReference Include="Tmds.DBus" Version="0.95.1" />
+    <PackageReference Include="Tmds.DBus" Version="0.95.2" />
   </ItemGroup>
 </Project>
