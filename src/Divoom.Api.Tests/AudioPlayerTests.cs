@@ -59,7 +59,7 @@ public sealed class AudioPlayerTests
         await player.StartAsync(Source, volume: 0.25, cancellationToken: CancellationToken.None);
         using var request = new CancellationTokenSource();
         backend.OnOpen = request.Cancel;
-        Assert.ThrowsAsync<OperationCanceledException>(() => player.StartAsync(new Uri("https://radio.example/other.mp3"), cancellationToken: request.Token, volume: 0.25));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => player.StartAsync(new Uri("https://radio.example/other.mp3"), cancellationToken: request.Token, volume: 0.25));
         Assert.That(backend.Sessions[0].Disposals, Is.Zero);
         Assert.That(backend.Sessions[1].Disposals, Is.EqualTo(1));
         Assert.That(player.Status.State, Is.EqualTo("playing"));
@@ -72,7 +72,7 @@ public sealed class AudioPlayerTests
         await using var player = new DivoomAudioPlayer(backend, recovery: new() { Enabled = false }, startupTimeout: TimeSpan.FromSeconds(20), reportRecovery: null);
         await player.StartAsync(Source, volume: 0.25, cancellationToken: CancellationToken.None);
         backend.Error = new AudioUnavailableException("output vanished");
-        Assert.ThrowsAsync<AudioUnavailableException>(() => player.StartAsync(new Uri("https://radio.example/other.mp3"), volume: 0.25, cancellationToken: CancellationToken.None));
+        await Assert.ThrowsAsync<AudioUnavailableException>(() => player.StartAsync(new Uri("https://radio.example/other.mp3"), volume: 0.25, cancellationToken: CancellationToken.None));
         Assert.That(backend.Sessions[0].Disposals, Is.Zero);
         Assert.That(player.Status.State, Is.EqualTo("playing"));
     }

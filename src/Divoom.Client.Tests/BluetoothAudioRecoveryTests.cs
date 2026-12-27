@@ -25,14 +25,14 @@ public sealed class BluetoothAudioRecoveryTests
         Assert.That(device.DisconnectCount, Is.Zero, "Do not disturb the BLE connection");
         device.ConnectedProfile = null;
         properties["Paired"] = false;
-        Assert.ThrowsAsync<AudioUnavailableException>(() => connector.ConnectAsync(deadline.Token));
+        await Assert.ThrowsAsync<AudioUnavailableException>(() => connector.ConnectAsync(deadline.Token));
         Assert.That(device.ConnectedProfile, Is.Null);
         properties["Paired"] = true;
         var wrongAdapter = new LinuxBluetoothAudioConnector("B1:21:81:4B:E6:42", "hci1", bus);
-        Assert.ThrowsAsync<AudioUnavailableException>(() => wrongAdapter.ConnectAsync(deadline.Token));
+        await Assert.ThrowsAsync<AudioUnavailableException>(() => wrongAdapter.ConnectAsync(deadline.Token));
         Assert.That(device.ConnectedProfile, Is.Null);
         root.Objects.Remove(new("/org/bluez/hci0"));
-        Assert.ThrowsAsync<AudioUnavailableException>(() => connector.ConnectAsync(deadline.Token));
+        await Assert.ThrowsAsync<AudioUnavailableException>(() => connector.ConnectAsync(deadline.Token));
         root.Objects[new("/org/bluez/hci0")] = new Dictionary<string, IDictionary<string, object>>
         { [BlueZInterfaces.Adapter] = new Dictionary<string, object> { ["Address"] = "00:11:22:33:44:55" } };
         await connector.ConnectAsync(deadline.Token);
