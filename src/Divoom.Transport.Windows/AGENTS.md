@@ -1,6 +1,6 @@
 # Windows transport guidance
 
-This project targets `net10.0-windows10.0.19041.0` and uses Windows Bluetooth APIs.
+This project targets `net11.0-windows10.0.19041.0` and uses Windows Bluetooth APIs.
 `WindowsBleTransport` is the display transport; RFCOMM and Classic discovery support
 remain separate from the BLE UART display path.
 

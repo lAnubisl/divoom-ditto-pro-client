@@ -55,9 +55,9 @@ and retried at the next hourly interval; each attempt has a 180-second deadline
 and is cancelled on application shutdown. Keep the host clock accurate, for
 example through NTP. Device acknowledgement confirms receipt, not clock readback.
 
-The portable API target `net10.0` uses Linux BlueZ. On Windows, use the
-`net10.0-windows10.0.19041.0` target to select `WindowsBleTransport`.
-The client and Linux transport also target `net10.0` and support Linux ARM64.
+The portable API target `net11.0` uses Linux BlueZ. On Windows, use the
+`net11.0-windows10.0.19041.0` target to select `WindowsBleTransport`.
+The client and Linux transport also target `net11.0` and support Linux ARM64.
 
 ## Build and test
 
@@ -137,7 +137,7 @@ HTTPS reverse proxy to encrypt the key in transit.
 
 GitHub Actions uses the root `Dockerfile` to build `Divoom.Api` and publish it
 to Docker Hub. The Pi pulls the image without compiling the application.
-The .NET 10 images support ARM64 on 64-bit Raspberry Pi OS.
+The .NET 11 images support ARM64 on 64-bit Raspberry Pi OS.
 The [Compose example](docs/compose.yaml) mounts `/run/dbus` read-only so the
 container can communicate with host BlueZ, and a named volume at `/data`
 persists the controller UUID across runs. `TZ` defaults to `Europe/Amsterdam`.
@@ -193,7 +193,7 @@ Without Docker on Linux, set the same variables and run:
 export DIVOOM_ADDRESS=AA:BB:CC:DD:EE:FF
 export DIVOOM_API_KEY="$(openssl rand -hex 32)"
 
-dotnet run --project src/Divoom.Api -f net10.0 -- --urls http://0.0.0.0:8080
+dotnet run --project src/Divoom.Api -f net11.0 -- --urls http://0.0.0.0:8080
 ```
 
 On Windows, the Windows target selects `WindowsBleTransport` automatically:
@@ -201,7 +201,7 @@ On Windows, the Windows target selects `WindowsBleTransport` automatically:
 ```powershell
 $env:DIVOOM_ADDRESS = 'AA:BB:CC:DD:EE:FF'
 $env:DIVOOM_API_KEY = '<your-api-key>'
-dotnet run --project src/Divoom.Api -f net10.0-windows10.0.19041.0 -- --urls http://127.0.0.1:8080
+dotnet run --project src/Divoom.Api -f net11.0-windows10.0.19041.0 -- --urls http://127.0.0.1:8080
 ```
 
 Windows state defaults to `%LOCALAPPDATA%\Divoom.Api`; Linux defaults to `/data`.
@@ -348,7 +348,7 @@ For example, with this Windows render endpoint name:
 $env:DIVOOM_AUDIO_DEVICE = 'Headphones (DitooPro-Audio)'
 $env:DIVOOM_AUDIO_ALLOWED_HOSTS = 'ice5.somafm.com'
 # Set DIVOOM_ADDRESS and DIVOOM_API_KEY as in Run without Docker.
-dotnet run --project src/Divoom.Api -f net10.0-windows10.0.19041.0 -- --urls http://127.0.0.1:8080
+dotnet run --project src/Divoom.Api -f net11.0-windows10.0.19041.0 -- --urls http://127.0.0.1:8080
 ```
 
 Use the exact name shown by Windows on your system, or its audio endpoint ID.
@@ -476,7 +476,7 @@ may still require operator intervention. Windows recovery reopens the configured
 render endpoint; Windows owns Bluetooth reconnection.
 
 For a non-container API, also install `mpv`, set the two audio variables, and
-run the portable `net10.0` target. It must reach the host Pulse server; set
+run the portable `net11.0` target. It must reach the host Pulse server; set
 `PULSE_SERVER=unix:/run/user/1000/pulse/native` when needed (adjust the UID).
 
 For Docker, copy the normal [Compose example](docs/compose.yaml) to the Pi and
@@ -519,7 +519,7 @@ permissions; this is not a media-process sandbox.
 
 ## Client API
 
-Portable .NET 10 client for the Divoom Ditoo Pro BLE display endpoint.
+Portable .NET 11 client for the Divoom Ditoo Pro BLE display endpoint.
 The library includes portable image/GIF decoding through StbImageSharp and
 accepts file paths or streams through `DittoMedia`.
 

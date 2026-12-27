@@ -31,7 +31,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
       - run: dotnet test src/Divoom.Client.Tests/Divoom.Client.Tests.csproj -c Release
       - run: dotnet test src/Divoom.Api.Tests/Divoom.Api.Tests.csproj -c Release
       - run: docker build .

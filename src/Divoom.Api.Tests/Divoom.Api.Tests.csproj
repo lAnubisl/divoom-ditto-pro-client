@@ -2,7 +2,7 @@
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>
     <IsPackable>false</IsPackable>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
@@ -16,7 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Divoom.Api/Divoom.Api.csproj" />
-    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="11.0.1" />
     <None Include="../../assets/demo.png" Link="fixtures/demo.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../assets/mail-14.gif" Link="fixtures/mail-14.gif" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

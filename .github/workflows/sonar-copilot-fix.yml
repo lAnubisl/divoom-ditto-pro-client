@@ -27,7 +27,7 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
 
       - name: Fix SonarQube issues
         uses: lAnubisl/SonarQubeIssuesAIResolutionAction@023ac48ffbc357fe04800cdcaddabe0aa902b1d4 # v2.1.0
@@ -40,7 +40,7 @@ jobs:
           copilot_allow_all_tools: true
           copilot_extra_instructions: |
             Run these commands on Linux after the fixes and resolve any failures:
-            `dotnet build src/Divoom.Api/Divoom.Api.csproj -c Release -f net10.0`
+            `dotnet build src/Divoom.Api/Divoom.Api.csproj -c Release -f net11.0`
             `dotnet test src/Divoom.Client.Tests/Divoom.Client.Tests.csproj -c Release`
             `dotnet test src/Divoom.Api.Tests/Divoom.Api.Tests.csproj -c Release`
         env:

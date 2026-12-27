@@ -18,6 +18,6 @@
   and application shutdown. Pass that token through client calls.
 - Preserve Problem JSON error mapping and sanitized responses. Keep Bluetooth
   exceptions out of public response details.
-- Keep the portable `net10.0` target usable on Linux; Windows transport references
+- Keep the portable `net11.0` target usable on Linux; Windows transport references
   and selection belong behind the Windows target and conditional compilation.
 - When changing routes or configuration, update `README.md` and check `Divoom.Api.Tests`.

@@ -1,6 +1,6 @@
 # Client guidance
 
-This portable `net10.0` library owns device commands, framing, acknowledgements,
+This portable `net11.0` library owns device commands, framing, acknowledgements,
 initialization, pacing, media conversion, and retry policy.
 
 - `IDittoProClient` is the public device API; `IDittoProTransport` is the Bluetooth

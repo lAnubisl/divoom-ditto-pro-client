@@ -28,8 +28,8 @@ Directory-specific `AGENTS.md` files add guidance to these repository-wide rules
 
 - Keep device protocol in the client, Bluetooth I/O in transports, and HTTP concerns in the API.
 - Preserve cancellation, session reuse, and resource ownership when changing asynchronous code.
-- Target .NET 10. The portable API target uses Linux BlueZ; Windows execution requires
-  `net10.0-windows10.0.19041.0`.
+- Target .NET 11. The portable API target uses Linux BlueZ; Windows execution requires
+  `net11.0-windows10.0.19041.0`.
 - Raspberry Pi deployment uses Docker Hub images on 64-bit ARM64 OS. Keep the root
   `Dockerfile` for CI builds and the Compose example in `docs/`; do not reintroduce
   local Pi builds or precompiled-output Dockerfiles into the deployment instructions.
@@ -50,7 +50,7 @@ dotnet test src/Divoom.Api.Tests/Divoom.Api.Tests.csproj -c Release
 ```
 
 The full solution includes a Windows-only project. On Linux, build the portable API
-with `dotnet build src/Divoom.Api/Divoom.Api.csproj -c Release -f net10.0`, then run
+with `dotnet build src/Divoom.Api/Divoom.Api.csproj -c Release -f net11.0`, then run
 both test commands above, as CI does. Automated tests do not require Bluetooth hardware.
 For workflow changes, use `actionlint` when available. For Compose changes, validate
 with `docker compose -f docs/compose.yaml config` using dummy required environment

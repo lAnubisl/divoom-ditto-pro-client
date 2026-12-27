@@ -1,6 +1,6 @@
 # Client test guidance
 
-This NUnit project targets `net10.0` and runs without Bluetooth hardware.
+This NUnit project targets `net11.0` and runs without Bluetooth hardware.
 
 - `ProtocolTests` cover codec vectors; `MediaTests` cover portable decoding;
   `ClientTests` cover commands and lifecycle; `BlueZTests` cover the Linux transport.

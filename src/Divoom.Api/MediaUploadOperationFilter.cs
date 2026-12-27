@@ -18,7 +18,7 @@ internal sealed class MediaUploadOperationFilter : IOperationFilter
         {
             Required = true,
             Description = "Raw file bytes, up to 2 MiB. Select a file; do not use multipart form data.",
-            Content = types.ToDictionary(type => type, _ => new OpenApiMediaType
+            Content = types.ToDictionary<string, string, IOpenApiMediaType>(type => type, _ => new OpenApiMediaType
             {
                 Schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" }
             })
