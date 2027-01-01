@@ -45,14 +45,14 @@ public sealed class DittoProClient : IDittoProClient
     private async Task SendImagePayloadAsync(byte[] payload, CancellationToken token)
     {
         if (payload[11] == 1)
-            await SendPayloadAsync([0x45, 1, payload[12], payload[13], payload[14], 100, 0, 1], token, waitForAcknowledgement: true, commandAcknowledgement: -1);
+            await SendPayloadAsync([0x45, 1, payload[12], payload[13], payload[14], 100, 0, 1], waitForAcknowledgement: true, commandAcknowledgement: -1, token);
         else
         {
             var slot = imageSlot;
             imageSlot = unchecked((byte)(imageSlot + 3));
-            await SendPayloadAsync([0xBD, 0x31, slot, 1], token, waitForAcknowledgement: true, commandAcknowledgement: -1);
-            await SendPayloadAsync([0x9F, unchecked((byte)(slot + 0xB1))], token, waitForAcknowledgement: true, commandAcknowledgement: -1);
-            await SendPayloadAsync(payload, token, waitForAcknowledgement: true, commandAcknowledgement: -1);
+            await SendPayloadAsync([0xBD, 0x31, slot, 1], waitForAcknowledgement: true, commandAcknowledgement: -1, token);
+            await SendPayloadAsync([0x9F, unchecked((byte)(slot + 0xB1))], waitForAcknowledgement: true, commandAcknowledgement: -1, token);
+            await SendPayloadAsync(payload, waitForAcknowledgement: true, commandAcknowledgement: -1, token);
         }
         options.Log?.Invoke("IMAGE_RECEIVED: image command acknowledged by device.");
     }
@@ -66,7 +66,7 @@ public sealed class DittoProClient : IDittoProClient
         var count = (stream.Length + 255) / 256;
         return RunAsync(async token =>
         {
-            await SendPayloadAsync(DivoomProtocol.AnimationAnnounce(stream.Length), token, commandAcknowledgement: 0x8B, waitForAcknowledgement: true);
+            await SendPayloadAsync(DivoomProtocol.AnimationAnnounce(stream.Length), waitForAcknowledgement: true, commandAcknowledgement: 0x8B, token);
             for (var index = 0; index < count; index++)
             {
                 var offset = index * 256;
@@ -99,7 +99,7 @@ public sealed class DittoProClient : IDittoProClient
         return RunAsync(async token =>
         {
             await SendPayloadAsync([0x45, 0x00, 0x01, style, 0x01, 0x00, 0x00, 0x00,
-                (byte)(color >> 16), (byte)(color >> 8), (byte)color], token, waitForAcknowledgement: true, commandAcknowledgement: -1);
+                (byte)(color >> 16), (byte)(color >> 8), (byte)color], waitForAcknowledgement: true, commandAcknowledgement: -1, token);
             options.Log?.Invoke($"CLOCK_SELECTED: style={style}; color=#{color:X6}; command acknowledged; display rendering is not verified.");
         }, cancellationToken);
     }
@@ -108,7 +108,7 @@ public sealed class DittoProClient : IDittoProClient
 
     private async Task SendTimeAsync(DateTimeOffset now, CancellationToken token)
     {
-        await SendPayloadAsync(DivoomProtocol.TimePayload(now), token, commandAcknowledgement: 0x18, waitForAcknowledgement: true);
+        await SendPayloadAsync(DivoomProtocol.TimePayload(now), waitForAcknowledgement: true, commandAcknowledgement: 0x18, token);
         options.Log?.Invoke($"TIME_SENT: {now:O}; command acknowledged; device clock readback is not verified.");
     }
 
@@ -168,27 +168,27 @@ public sealed class DittoProClient : IDittoProClient
         imageSlot = 0;
         var now = CurrentTime();
         var json = JsonSerializer.Serialize(new { Command = "Device/SetUTC", Utc = now.ToUnixTimeSeconds(), Time = now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) }).Replace("/", "\\/");
-        await SendPayloadAsync(Encoding.UTF8.GetBytes(json), token, waitForAcknowledgement: false, commandAcknowledgement: -1);
+        await SendPayloadAsync(Encoding.UTF8.GetBytes(json), waitForAcknowledgement: false, commandAcknowledgement: -1, token);
         sequence = 0x0101;
         await SendTimeAsync(now, token);
         string[] init = ["BD1F01", "8E00", "BD13", "BD18", "BD15", "BD17FF", "BD2500", "BD2600", "BD27", "46",
             "26FF", "15", "B6FF", "9700", "36", "3700", "8A00", "B0", "A2", "42", "59", "76"];
-        foreach (var hex in init) await SendPayloadAsync(Convert.FromHexString(hex), token, waitForAcknowledgement: true, commandAcknowledgement: -1);
+        foreach (var hex in init) await SendPayloadAsync(Convert.FromHexString(hex), waitForAcknowledgement: true, commandAcknowledgement: -1, token);
         var controller = new byte[] { 0x4F }.Concat(Encoding.ASCII.GetBytes(options.ControllerId.ToString().ToUpperInvariant()[..16])).ToArray();
-        await SendPayloadAsync(controller, token, waitForAcknowledgement: true, commandAcknowledgement: -1);
-        foreach (var hex in new[] { "76", "2702", "5F150B" }) await SendPayloadAsync(Convert.FromHexString(hex), token, waitForAcknowledgement: true, commandAcknowledgement: -1);
+        await SendPayloadAsync(controller, waitForAcknowledgement: true, commandAcknowledgement: -1, token);
+        foreach (var hex in new[] { "76", "2702", "5F150B" }) await SendPayloadAsync(Convert.FromHexString(hex), waitForAcknowledgement: true, commandAcknowledgement: -1, token);
         // Opaque display configuration observed during normal iOS initialization; see third-party notices.
-        await SendPayloadAsync(Convert.FromHexString("5DEA0705111400281602140B120A100A120113011501150111010E0A0D0A0D0A0F0114011601130111010E0A0D0A0C0C0D041104120310040D020C0B0B0C0B0C0D03110313020F020E010D0A0C0A0C0A0D02100311031003"), token, waitForAcknowledgement: true, commandAcknowledgement: -1);
-        await SendPayloadAsync(Convert.FromHexString("9B014E6F620241040000"), token, waitForAcknowledgement: true, commandAcknowledgement: -1);
+        await SendPayloadAsync(Convert.FromHexString("5DEA0705111400281602140B120A100A120113011501150111010E0A0D0A0D0A0F0114011601130111010E0A0D0A0C0C0D041104120310040D020C0B0B0C0B0C0D03110313020F020E010D0A0C0A0C0A0D02100311031003"), waitForAcknowledgement: true, commandAcknowledgement: -1, token);
+        await SendPayloadAsync(Convert.FromHexString("9B014E6F620241040000"), waitForAcknowledgement: true, commandAcknowledgement: -1, token);
         await Task.Delay(options.InitializationPause, token);
-        await SendPayloadAsync([0xBA, 1], token, waitForAcknowledgement: true, commandAcknowledgement: -1);
-        await SendPayloadAsync(controller, token, waitForAcknowledgement: true, commandAcknowledgement: -1);
-        foreach (var hex in new[] { "76", "2702", "BD2F02", "31" }) await SendPayloadAsync(Convert.FromHexString(hex), token, waitForAcknowledgement: true, commandAcknowledgement: -1);
+        await SendPayloadAsync([0xBA, 1], waitForAcknowledgement: true, commandAcknowledgement: -1, token);
+        await SendPayloadAsync(controller, waitForAcknowledgement: true, commandAcknowledgement: -1, token);
+        foreach (var hex in new[] { "76", "2702", "BD2F02", "31" }) await SendPayloadAsync(Convert.FromHexString(hex), waitForAcknowledgement: true, commandAcknowledgement: -1, token);
         initialized = true;
         options.Log?.Invoke("SESSION_READY");
     }
 
-    private async Task SendPayloadAsync(byte[] payload, CancellationToken token, bool waitForAcknowledgement, int commandAcknowledgement)
+    private async Task SendPayloadAsync(byte[] payload, bool waitForAcknowledgement, int commandAcknowledgement, CancellationToken token)
     {
         var current = sequence++;
         var pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);

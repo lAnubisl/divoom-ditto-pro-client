@@ -171,7 +171,7 @@ public sealed class DivoomAudioPlayer : IDivoomAudioPlayer
                 var volume = IncrementRetryAndGetVolume(owner);
                 if (volume is null) return;
                 ReportRecovery();
-                var prepared = await PrepareRecoveryAsync(owner, token, volume.Value);
+                var prepared = await PrepareRecoveryAsync(owner, volume.Value, token);
                 if (!prepared.Continue) return;
                 run = prepared.Run;
             }
@@ -254,7 +254,7 @@ public sealed class DivoomAudioPlayer : IDivoomAudioPlayer
     }
 
     private async Task<(bool Continue, AudioPlaybackRun? Run)> PrepareRecoveryAsync(
-        AudioPlaybackIntent owner, CancellationToken token, double volume)
+        AudioPlaybackIntent owner, double volume, CancellationToken token)
     {
         IAudioPlaybackSession? prepared = null;
         try

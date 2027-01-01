@@ -17,7 +17,7 @@ public sealed class LinuxAudioPlaybackBackend(string sink, LinuxBluetoothAudioCo
         if (!OperatingSystem.IsLinux()) throw new AudioUnavailableException("Linux audio requires Linux.");
         try
         {
-            return await LinuxAudioPlaybackSession.OpenAsync(sink, source, volume, cancellationToken, waitForSink: bluetooth is not null);
+            return await LinuxAudioPlaybackSession.OpenAsync(sink, source, volume, waitForSink: bluetooth is not null, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (AudioUnavailableException) { throw; }
