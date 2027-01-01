@@ -10,7 +10,6 @@ initialization, pacing, media conversion, and retry policy.
 - Preserve the three-attempt retry policy for transient failures: disconnect,
   reconnect, initialize, and resend the whole operation. Partial animations restart
   from the beginning. Cancellation and invalid input must not trigger retries.
-- `CheckConnectionAsync` is private; do not expose it as a public operation.
 - Sample current time after initialization through the configured `TimeProvider`
   and time zone. Clock display selection and time synchronization are separate commands.
 - Transport notifications may arrive on any thread. Preserve copied buffers,
