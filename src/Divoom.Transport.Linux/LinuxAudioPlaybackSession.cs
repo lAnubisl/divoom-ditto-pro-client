@@ -57,7 +57,7 @@ internal sealed class LinuxAudioPlaybackSession : IAudioPlaybackSession
         }
     }
 
-    public static async Task<LinuxAudioPlaybackSession> OpenAsync(string sink, Uri source, double volume, CancellationToken cancellationToken, bool waitForSink)
+    public static async Task<LinuxAudioPlaybackSession> OpenAsync(string sink, Uri source, double volume, bool waitForSink, CancellationToken cancellationToken)
     {
         if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException();
         var directory = Path.Combine(Path.GetTempPath(), "divoom-audio-" + Guid.NewGuid().ToString("N"));
