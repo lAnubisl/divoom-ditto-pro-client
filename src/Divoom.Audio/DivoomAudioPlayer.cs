@@ -317,7 +317,7 @@ public sealed class DivoomAudioPlayer : IDivoomAudioPlayer
         try { reportRecovery?.Invoke(Status); }
         catch
         {
-            // Recovery reporting is best-effort and intentionally does not change playback state.
+            // Recovery reporting is best-effort and must not alter playback state.
         }
     }
 
