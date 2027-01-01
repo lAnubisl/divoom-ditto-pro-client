@@ -2,6 +2,8 @@ using Divoom;
 using Tmds.DBus;
 using NUnit.Framework;
 
+namespace Divoom.Client.Tests;
+
 public sealed class BluetoothAudioRecoveryTests
 {
     [Test]
