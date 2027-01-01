@@ -71,50 +71,79 @@ internal sealed class LinuxAudioPlaybackSession : IAudioPlaybackSession
         try
         {
             process = Process.Start(start) ?? throw new AudioUnavailableException("mpv did not start.");
-            using var startup = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            startup.CancelAfter(TimeSpan.FromSeconds(5));
-            while (socket is null)
-            {
-                startup.Token.ThrowIfCancellationRequested();
-                if (process.HasExited) throw new AudioUnavailableException("mpv exited before opening audio control.");
-                if (File.Exists(socketPath))
-                {
-                    var candidate = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-                    try { await candidate.ConnectAsync(new UnixDomainSocketEndPoint(socketPath), startup.Token); socket = candidate; }
-                    catch (SocketException) { candidate.Dispose(); }
-                    catch { candidate.Dispose(); throw; }
-                }
-                if (socket is null) await Task.Delay(50, startup.Token);
-            }
+            socket = await WaitForControlSocketAsync(process, socketPath, cancellationToken).ConfigureAwait(false);
             session = new LinuxAudioPlaybackSession(process, socket, directory, device, source, volume);
-            var devices = await session.SendAsync(["get_property", "audio-device-list"], cancellationToken);
-            if (waitForSink)
-            {
-                using var sinkTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                sinkTimeout.CancelAfter(TimeSpan.FromSeconds(5));
-                while (!HasDevice(devices, device))
-                {
-                    await Task.Delay(200, sinkTimeout.Token);
-                    devices = await session.SendAsync(["get_property", "audio-device-list"], sinkTimeout.Token);
-                }
-            }
-            if (!HasDevice(devices, device)) throw new AudioUnavailableException("The configured PulseAudio sink is unavailable.");
-            await session.SendAsync(["observe_property", 1, "audio-params"], cancellationToken);
-            await session.SendAsync(["observe_property", 2, "paused-for-cache"], cancellationToken);
-            await session.SendAsync(["observe_property", 3, "audio-device-list"], cancellationToken);
+            await WaitForAudioDeviceAsync(session, device, waitForSink, cancellationToken).ConfigureAwait(false);
+            await ObserveSessionPropertiesAsync(session, cancellationToken).ConfigureAwait(false);
             return session;
         }
         catch
         {
-            if (session is not null) session.Dispose();
-            else
-            {
-                socket?.Dispose();
-                if (process is not null) { Terminate(process); process.Dispose(); }
-                RemoveDirectory(directory);
-            }
+            CleanupFailedOpen(session, socket, process, directory);
             throw;
         }
+    }
+
+    private static async Task<Socket> WaitForControlSocketAsync(Process process, string socketPath, CancellationToken cancellationToken)
+    {
+        using var startup = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        startup.CancelAfter(TimeSpan.FromSeconds(5));
+        while (true)
+        {
+            startup.Token.ThrowIfCancellationRequested();
+            if (process.HasExited) throw new AudioUnavailableException("mpv exited before opening audio control.");
+            if (File.Exists(socketPath))
+            {
+                var candidate = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+                try
+                {
+                    await candidate.ConnectAsync(new UnixDomainSocketEndPoint(socketPath), startup.Token).ConfigureAwait(false);
+                    return candidate;
+                }
+                catch (SocketException) { candidate.Dispose(); }
+                catch { candidate.Dispose(); throw; }
+            }
+            await Task.Delay(50, startup.Token).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task WaitForAudioDeviceAsync(LinuxAudioPlaybackSession session, string device, bool waitForSink, CancellationToken cancellationToken)
+    {
+        var devices = await session.SendAsync(["get_property", "audio-device-list"], cancellationToken).ConfigureAwait(false);
+        if (waitForSink)
+        {
+            using var sinkTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            sinkTimeout.CancelAfter(TimeSpan.FromSeconds(5));
+            while (!HasDevice(devices, device))
+            {
+                await Task.Delay(200, sinkTimeout.Token).ConfigureAwait(false);
+                devices = await session.SendAsync(["get_property", "audio-device-list"], sinkTimeout.Token).ConfigureAwait(false);
+            }
+        }
+        if (!HasDevice(devices, device)) throw new AudioUnavailableException("The configured PulseAudio sink is unavailable.");
+    }
+
+    private static async Task ObserveSessionPropertiesAsync(LinuxAudioPlaybackSession session, CancellationToken cancellationToken)
+    {
+        await session.SendAsync(["observe_property", 1, "audio-params"], cancellationToken).ConfigureAwait(false);
+        await session.SendAsync(["observe_property", 2, "paused-for-cache"], cancellationToken).ConfigureAwait(false);
+        await session.SendAsync(["observe_property", 3, "audio-device-list"], cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void CleanupFailedOpen(LinuxAudioPlaybackSession? session, Socket? socket, Process? process, string directory)
+    {
+        if (session is not null)
+        {
+            session.Dispose();
+            return;
+        }
+        socket?.Dispose();
+        if (process is not null)
+        {
+            Terminate(process);
+            process.Dispose();
+        }
+        RemoveDirectory(directory);
     }
 
     public void Play() => SendAsync(["loadfile", source.AbsoluteUri, "replace"], CancellationToken.None).GetAwaiter().GetResult();

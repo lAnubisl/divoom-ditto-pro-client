@@ -49,68 +49,96 @@ public sealed class BlueZBleTransport : IDittoProTransport
         await operations.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
-            if (connected) return;
-            using (var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(3)))
-                await DisconnectCoreAsync(cleanup.Token).ConfigureAwait(false);
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(options.ConnectionTimeout);
-            var token = timeout.Token;
-            try
-            {
-                bus = createBus();
-                await bus.OpenAsync(token).ConfigureAwait(false);
-                devicePath = await FindDeviceAsync(token).ConfigureAwait(false);
-                var session = generation;
-                deviceWatch = await bus.WatchAsync(devicePath, change => DeviceChanged(session, change),
-                    _ => MarkDisconnected(session), token).ConfigureAwait(false);
-                var device = await bus.GetPropertiesAsync(devicePath, BlueZInterfaces.Device, token).ConfigureAwait(false);
-                if (!IsTrue(device, "Connected"))
-                    await bus.CallAsync(devicePath, BlueZInterfaces.Device, "Connect", token).ConfigureAwait(false);
-                await WaitForServicesAsync(token).ConfigureAwait(false);
-                var objects = await bus.GetObjectsAsync(token).ConfigureAwait(false);
-                var services = objects.Where(p => p.Value.TryGetValue(BlueZInterfaces.Service, out var properties) &&
-                    SamePath(properties, "Device", devicePath) && UuidIs(properties, DittoProUart.Service)).Select(p => p.Key).ToArray();
-                if (services.Length != 1) throw new IOException($"Expected one Divoom UART service; found {services.Length}.");
-                var service = services[0];
-                var chars = objects.Where(p => p.Value.TryGetValue(BlueZInterfaces.Characteristic, out var properties) && SamePath(properties, "Service", service)).ToArray();
-                writePath = FindCharacteristic(chars, DittoProUart.Write);
-                notifyPath = FindCharacteristic(chars, DittoProUart.Notify);
-                var write = objects[writePath][BlueZInterfaces.Characteristic];
-                var notify = objects[notifyPath][BlueZInterfaces.Characteristic];
-                if (!HasFlag(write, "write")) throw new IOException("UART characteristic must support write-with-response for reliable upload.");
-                if (!HasFlag(notify, "notify") && !HasFlag(notify, "indicate")) throw new IOException("UART characteristic does not support notifications or indications.");
-                maxWriteSize = write.TryGetValue("MTU", out var mtu) && mtu is ushort size && size >= 23 ? size - 3 : 20;
-                notifyWatch = await bus.WatchAsync(notifyPath, change => NotificationChanged(session, change),
-                    _ => MarkDisconnected(session), token).ConfigureAwait(false);
-                // Track attempted calls too: cancellation can arrive before the D-Bus reply.
-                notifyStarted = true;
-                await bus.CallAsync(notifyPath, BlueZInterfaces.Characteristic, "StartNotify", token).ConfigureAwait(false);
-                // Do not overwrite a newer disconnect signal with a stale property snapshot.
-                while (true)
-                {
-                    int version;
-                    lock (stateLock) version = stateVersion;
-                    var state = await bus.GetPropertiesAsync(devicePath, BlueZInterfaces.Device, token).ConfigureAwait(false);
-                    lock (stateLock)
-                    {
-                        if (version != stateVersion) continue;
-                        if (!IsTrue(state, "Connected") || !IsTrue(state, "ServicesResolved")) throw new IOException("Device disconnected during GATT setup.");
-                        connected = true;
-                        break;
-                    }
-                }
-            }
-            catch (Exception error)
-            {
-                using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-                try { await DisconnectCoreAsync(cleanup.Token).ConfigureAwait(false); } catch { /* Preserve connection failure. */ }
-                if (error is OperationCanceledException && !cancellationToken.IsCancellationRequested)
-                    throw new TimeoutException($"BlueZ connection to {address} timed out.", error);
-                throw;
-            }
+            await ConnectCoreAsync(cancellationToken).ConfigureAwait(false);
         }
         finally { operations.Release(); }
+    }
+
+    private async Task ConnectCoreAsync(CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (connected) return;
+        using (var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(3)))
+            await DisconnectCoreAsync(cleanup.Token).ConfigureAwait(false);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(options.ConnectionTimeout);
+        try
+        {
+            await EstablishConnectionAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            await CleanupFailedConnectionAsync(cancellationToken, error).ConfigureAwait(false);
+        }
+    }
+
+    private async Task EstablishConnectionAsync(CancellationToken token)
+    {
+        bus = createBus();
+        await bus.OpenAsync(token).ConfigureAwait(false);
+        devicePath = await FindDeviceAsync(token).ConfigureAwait(false);
+        var session = generation;
+        deviceWatch = await bus.WatchAsync(devicePath, change => DeviceChanged(session, change),
+            _ => MarkDisconnected(session), token).ConfigureAwait(false);
+        var device = await bus.GetPropertiesAsync(devicePath, BlueZInterfaces.Device, token).ConfigureAwait(false);
+        if (!IsTrue(device, "Connected"))
+            await bus.CallAsync(devicePath, BlueZInterfaces.Device, "Connect", token).ConfigureAwait(false);
+        await WaitForServicesAsync(token).ConfigureAwait(false);
+        await ConfigureGattAsync(session, token).ConfigureAwait(false);
+        await WaitForConnectedStateAsync(token).ConfigureAwait(false);
+    }
+
+    private async Task ConfigureGattAsync(int session, CancellationToken token)
+    {
+        var objects = await bus!.GetObjectsAsync(token).ConfigureAwait(false);
+        var services = objects.Where(p => p.Value.TryGetValue(BlueZInterfaces.Service, out var properties) &&
+            SamePath(properties, "Device", devicePath!) && UuidIs(properties, DittoProUart.Service)).Select(p => p.Key).ToArray();
+        if (services.Length != 1) throw new IOException($"Expected one Divoom UART service; found {services.Length}.");
+        var chars = objects.Where(p => p.Value.TryGetValue(BlueZInterfaces.Characteristic, out var properties) &&
+            SamePath(properties, "Service", services[0])).ToArray();
+        writePath = FindCharacteristic(chars, DittoProUart.Write);
+        notifyPath = FindCharacteristic(chars, DittoProUart.Notify);
+        ValidateCharacteristics(objects);
+        notifyWatch = await bus.WatchAsync(notifyPath, change => NotificationChanged(session, change),
+            _ => MarkDisconnected(session), token).ConfigureAwait(false);
+        notifyStarted = true;
+        await bus.CallAsync(notifyPath, BlueZInterfaces.Characteristic, "StartNotify", token).ConfigureAwait(false);
+    }
+
+    private void ValidateCharacteristics(IDictionary<string, IDictionary<string, IDictionary<string, object>>> objects)
+    {
+        var write = objects[writePath!][BlueZInterfaces.Characteristic];
+        var notify = objects[notifyPath!][BlueZInterfaces.Characteristic];
+        if (!HasFlag(write, "write")) throw new IOException("UART characteristic must support write-with-response for reliable upload.");
+        if (!HasFlag(notify, "notify") && !HasFlag(notify, "indicate")) throw new IOException("UART characteristic does not support notifications or indications.");
+        maxWriteSize = write.TryGetValue("MTU", out var mtu) && mtu is ushort size && size >= 23 ? size - 3 : 20;
+    }
+
+    private async Task WaitForConnectedStateAsync(CancellationToken token)
+    {
+        while (true)
+        {
+            int version;
+            lock (stateLock) version = stateVersion;
+            var state = await bus!.GetPropertiesAsync(devicePath!, BlueZInterfaces.Device, token).ConfigureAwait(false);
+            lock (stateLock)
+            {
+                if (version != stateVersion) continue;
+                if (!IsTrue(state, "Connected") || !IsTrue(state, "ServicesResolved"))
+                    throw new IOException("Device disconnected during GATT setup.");
+                connected = true;
+                return;
+            }
+        }
+    }
+
+    private async Task CleanupFailedConnectionAsync(CancellationToken cancellationToken, Exception error)
+    {
+        using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        try { await DisconnectCoreAsync(cleanup.Token).ConfigureAwait(false); } catch { /* Preserve connection failure. */ }
+        if (error is OperationCanceledException && !cancellationToken.IsCancellationRequested)
+            throw new TimeoutException($"BlueZ connection to {address} timed out.", error);
+        ExceptionDispatchInfo.Capture(error).Throw();
     }
 
     private async Task<string> FindDeviceAsync(CancellationToken token)
