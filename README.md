@@ -542,10 +542,6 @@ cancellation also interrupts the retry delay. Cancellation before an operation
 starts preserves the existing connection. A lost acknowledgement can cause
 content that was already accepted to be sent again.
 
-`CheckConnectionAsync` is private and reserved for future client self-diagnostics.
-Connection checks are not exposed through the public client API.
-An internal successful connection check also keeps the channel open until disposal.
-
 ### Media and protocol behavior
 
 `DittoMediaPreparation` exposes offline quantized previews and prepared image/

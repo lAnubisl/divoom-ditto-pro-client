@@ -34,33 +34,6 @@ public sealed class DittoProClient : IDittoProClient
         transport.NotificationReceived += Receive;
     }
 
-    /// <summary>Reserved for internal self-diagnostics: check the byte channel without sending device commands and keep it open.</summary>
-    private async Task CheckConnectionAsync(CancellationToken cancellationToken)
-    {
-        ObjectDisposedException.ThrowIf(disposed, this);
-        await operations.WaitAsync(cancellationToken);
-        try
-        {
-            ObjectDisposedException.ThrowIf(disposed, this);
-            try
-            {
-                if (!transport.IsConnected)
-                {
-                    initialized = false;
-                    await transport.ConnectAsync(cancellationToken);
-                }
-                if (!transport.IsConnected || transport.MaxWriteSize < 1) throw new IOException("Transport did not establish a writable connection.");
-                options.Log?.Invoke("CONNECTED: transport connection verified; no device commands sent.");
-            }
-            catch
-            {
-                await DisconnectTransportAsync(suppressErrors: true);
-                throw;
-            }
-        }
-        finally { operations.Release(); }
-    }
-
     /// <inheritdoc />
     public Task SendImageAsync(DittoImage image, CancellationToken cancellationToken)
     {
