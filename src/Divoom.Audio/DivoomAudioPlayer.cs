@@ -164,7 +164,6 @@ public sealed class DivoomAudioPlayer : IDivoomAudioPlayer
                     if (observed.Recovered) consecutive = 0;
                     var failure = observed.Failure;
                     if (!await HandleRunEndAsync(owner, run, failure)) return;
-                    run = null;
                 }
 
                 await Task.Delay(delays[Math.Min(consecutive, delays.Length - 1)], token);
