@@ -314,7 +314,11 @@ public sealed class DivoomAudioPlayer : IDivoomAudioPlayer
     private void ReportRecovery()
     {
         // Diagnostics must not interfere with playback ownership or cleanup.
-        try { reportRecovery?.Invoke(Status); } catch { }
+        try { reportRecovery?.Invoke(Status); }
+        catch
+        {
+            // Recovery reporting is best-effort and intentionally does not change playback state.
+        }
     }
 
     private static void ValidateVolume(double volume)
